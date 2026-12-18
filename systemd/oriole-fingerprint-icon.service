@@ -1,0 +1,15 @@
+[Unit]
+Description=Pixel 6: icon over the fingerprint sensor
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+# must be loaded before libwayland-client
+Environment=LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so.0
+ExecStart=/usr/lib/oriole-fingerprint/oriole-fingerprint-icon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

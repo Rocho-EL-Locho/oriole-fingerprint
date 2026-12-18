@@ -1,0 +1,71 @@
+#!/usr/bin/python3 -I
+"""oriole-fingerprint-icon - shows where the fingerprint sensor sits under the display (Pixel 6).
+
+As long as the service expects a finger (finger-needed), an icon lies over the sensor, like Android's
+UdfpsController. It also catches the touch: otherwise it would hit the window underneath and close e.g. the
+settings dialog. It is not visible on the lock screen (that one lies above).
+"""
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Gtk4LayerShell as LS  # noqa: E402
+
+NAME, PATH = "net.reactivated.Fprint", "/net/reactivated/Fprint/Device/0"
+CENTER, RADIUS, WIDTH = (540, 1769), 113, 1080  # pixels of the display, portrait
+STYLE = b"""
+window { background: transparent; }
+.sensor { border-radius: 999px; background: rgba(0,0,0,0.72); color: white; border: 1px solid rgba(255,255,255,0.35); }
+.sensor.pressed { color: transparent; }
+"""
+
+
+class Icon:
+    def __init__(self):
+        p = Gtk.CssProvider()
+        p.load_from_data(STYLE, -1)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.Settings.get_default().props.gtk_icon_theme_name = "breeze"  # Plasma's icon set has the fingerprint
+        self.f = f = Gtk.Window()
+        LS.init_for_window(f)
+        LS.set_layer(f, LS.Layer.OVERLAY)
+        LS.set_namespace(f, "oriole-finger")
+        LS.set_exclusive_zone(f, -1)            # margins count from the display edge, not from the bar
+        LS.set_keyboard_mode(f, LS.KeyboardMode.NONE)
+        LS.set_anchor(f, LS.Edge.TOP, True)
+        LS.set_anchor(f, LS.Edge.LEFT, True)
+        self.image = Gtk.Image(icon_name="fingerprint-symbolic", css_classes=["sensor"])
+        f.set_child(self.image)
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        self.bus.signal_subscribe(NAME, "org.freedesktop.DBus.Properties", "PropertiesChanged", PATH, None,
+                                  Gio.DBusSignalFlags.NONE, self.changed)
+        # if the service ends in the middle of a job, no finger-needed=false arrives any more
+        Gio.bus_watch_name_on_connection(self.bus, NAME, Gio.BusNameWatcherFlags.NONE, None, lambda *_a: self.show(False))
+
+    def changed(self, _b, _s, _p, _i, _n, w):
+        w = w.unpack()[1]
+        if "finger-needed" in w:
+            self.show(w["finger-needed"])
+        if "finger-present" in w:
+            (self.image.add_css_class if w["finger-present"] else self.image.remove_css_class)("pressed")
+
+    def show(self, on):
+        m = Gdk.Display.get_default().get_monitors().get_item(0)
+        g = m.get_geometry() if m else None
+        if not on or not g or g.width > g.height:       # in landscape the spot is elsewhere; the sensor works anyway
+            self.f.set_visible(False)
+            return
+        s = g.width / WIDTH
+        d = round(2 * RADIUS * s)
+        self.image.set_size_request(d, d)
+        self.image.set_pixel_size(round(d * 0.55))
+        self.f.set_default_size(d, d)
+        LS.set_margin(self.f, LS.Edge.LEFT, round(CENTER[0] * s - d / 2))
+        LS.set_margin(self.f, LS.Edge.TOP, round(CENTER[1] * s - d / 2))
+        self.image.remove_css_class("pressed")
+        self.f.present()
+
+
+Gtk.init()
+icon = Icon()
+GLib.MainLoop().run()

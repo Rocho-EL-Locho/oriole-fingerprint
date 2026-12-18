@@ -1,0 +1,26 @@
+[Unit]
+Description=Pixel 6: Trusty storage (persist/ss and RPMB) for the fingerprint sensor
+Documentation=file:///usr/lib/oriole-fingerprint/fp-storage
+# multi-user.target like the services behind it, otherwise an ordering loop
+After=multi-user.target
+ConditionPathExists=/dev/goodix_fp
+
+[Service]
+Type=notify
+NotifyAccess=all
+Environment=FP_DATA=/var/lib/oriole-finger
+ExecStart=/usr/lib/oriole-fingerprint/fp-storage
+StateDirectory=oriole-finger
+StateDirectoryMode=0700
+TimeoutStartSec=30
+Restart=on-failure
+RestartSec=10
+ProtectHome=true
+ProtectKernelModules=true
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+# mounting, SECURITY PROTOCOL to the RPMB, files of other users on persist
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_RAWIO CAP_DAC_OVERRIDE CAP_FOWNER
+
+[Install]
+WantedBy=multi-user.target

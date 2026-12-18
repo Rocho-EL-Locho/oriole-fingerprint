@@ -1,0 +1,5 @@
+#%PAM-1.0
+# Pixel 6 (oriole-fingerprint): no time limit and no limit on tries, otherwise the check ends 30 s after locking.
+# After 5 failed attempts the fingerprint service in Trusty locks itself until the PIN has been entered.
+auth       required    pam_fprintd.so timeout=-1 max-tries=-1
+account    include     base-account

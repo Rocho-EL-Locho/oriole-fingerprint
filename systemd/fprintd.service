@@ -1,0 +1,24 @@
+# Replaces fprintd with the service for the Pixel 6 sensor (same D-Bus interface)
+[Unit]
+Description=Pixel 6: fingerprint (interface of fprintd)
+Documentation=file:///usr/lib/oriole-fingerprint/oriole-fingerprint
+Requires=oriole-fingerprint-trusty.service
+After=oriole-fingerprint-trusty.service multi-user.target
+
+[Service]
+# LEVEL: messages of the Android programs from 2=all ... 6=errors (many of them irrelevant), 7=crashes only
+Type=dbus
+BusName=net.reactivated.Fprint
+Environment=FP_DATA=/var/lib/oriole-finger LEVEL=7
+ExecStart=/usr/lib/oriole-fingerprint/oriole-fingerprint
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+KillMode=mixed
+ProtectHome=true
+ProtectKernelModules=true
+# SETUID/SETPCAP: setpriv in fp-env; SYS_CHROOT; the rest for mounting
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_CHROOT CAP_SETPCAP CAP_DAC_OVERRIDE CAP_SYS_NICE CAP_MKNOD CAP_FOWNER CAP_CHOWN CAP_MAC_ADMIN CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

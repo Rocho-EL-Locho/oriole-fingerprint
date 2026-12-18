@@ -1,0 +1,16 @@
+[Unit]
+Description=Pixel 6: load the fingerprint program into Trusty
+BindsTo=oriole-fingerprint-storage.service
+After=oriole-fingerprint-storage.service multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=FP_DATA=/var/lib/oriole-finger LEVEL=7
+# shared key first: the program fetches it at startup
+ExecStart=/usr/lib/oriole-fingerprint/unlock.py start
+ExecStart=/usr/lib/oriole-fingerprint/fp-env load
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

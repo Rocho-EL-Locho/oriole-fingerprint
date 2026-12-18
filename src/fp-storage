@@ -1,0 +1,29 @@
+#!/bin/sh
+# fp-storage - serve Trusty's storage in real operation (as root, own mount namespace).
+#
+# Uses the ORIGINAL persist/ss: Trusty protects the file with a counter in the RPMB, a copy would be worthless after
+# the first write and the original would be outdated. persist is mounted only for this service.
+set -e
+D=${FP_DATA:-/var/lib/oriole-finger}; P=$(dirname "$(readlink -f "$0")"); T=/dev/disk/by-partlabel
+umask 077
+[ "$1" = inside ] || exec unshare -m "$0" inside
+mount --make-rprivate /
+mkdir -p $D/ss/persist /run/fp-persist
+mount -t ext4 -o rw,nosuid,nodev,noexec,noatime $T/persist /run/fp-persist
+[ -f /run/fp-persist/ss/0 ] || { echo "persist/ss/0 missing, aborting"; exit 1; }
+mount --bind /run/fp-persist/ss $D/ss/persist
+umount /run/fp-persist
+# Calibration: copy without the "already transferred" mark, because Trusty's storage has been empty since unlocking.
+# The original stays untouched; the Android service sets the mark in the copy.
+[ -s $D/mfg_data.img ] || python3 -I - $T/mfg_data $D/mfg_data.img <<'X'
+import os, sys
+d = bytearray(open(sys.argv[1], "rb").read())
+assert d[:8] == bytes.fromhex("11ca11ca01000000"), "unknown format of mfg_data"
+d[8] = d[9] = 0
+with open(sys.argv[2] + ".new", "wb") as f:
+    f.write(d)
+    f.flush()
+    os.fsync(f.fileno())
+os.rename(sys.argv[2] + ".new", sys.argv[2])
+X
+exec python3 -I $P/storage.py service --data $D/ss --real
